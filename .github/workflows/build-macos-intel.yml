@@ -1,0 +1,46 @@
+name: Build Super Clash for Intel Mac
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 55
+    env:
+      RUST_TARGET: x86_64-apple-darwin
+      CARGO_INCREMENTAL: '0'
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.13.0'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.22.12'
+          cache: false
+      - uses: dtolnay/rust-toolchain@1.99.1
+        with:
+          targets: x86_64-apple-darwin
+      - name: Prepare dependencies and Mihomo
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run prebuild "$RUST_TARGET"
+      - name: Build Intel disk image
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: pnpm run build --target "$RUST_TARGET" --bundles dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Super-Clash-macOS-Intel
+          path: target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
